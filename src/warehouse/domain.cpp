@@ -60,16 +60,44 @@ std::vector<PickStation> Inventory::available_for(const Order& order) const {
 }
 
 bool Inventory::reserve(const Order& order, const std::string& station_id) {
-    (void)order;
-    (void)station_id;
-    throw std::runtime_error("TODO: implement Inventory::reserve");
+    const auto valid_field = [](const std::string& value) {
+        return !value.empty() &&
+               !std::isspace(static_cast<unsigned char>(value.front())) &&
+               !std::isspace(static_cast<unsigned char>(value.back()));
+    };
+    if (order.quantity <= 0 || !valid_field(order.id) || !valid_field(order.sku)) {
+        return false;
+    }
+
+    const auto it = stations_.find(station_id);
+    if (it == stations_.end()) {
+        return false;
+    }
+    auto& station = it->second;
+    if (station.robot_state != RobotState::idle || station.stock < order.quantity) {
+        return false;
+    }
+
+    station.current_order_id = order.id;
+    station.stock -= order.quantity;
+    station.robot_state = RobotState::busy;
+    return true;
 }
 
 bool Inventory::finish(const std::string& station_id,
                        const std::string& order_id) {
-    (void)station_id;
-    (void)order_id;
-    throw std::runtime_error("TODO: implement Inventory::finish");
+    const auto it = stations_.find(station_id);
+    if (it == stations_.end()) {
+        return false;
+    }
+    auto& station = it->second;
+    if (station.robot_state != RobotState::busy || station.current_order_id != order_id) {
+        return false;
+    }
+
+    station.current_order_id.clear();
+    station.robot_state = RobotState::idle;
+    return true;
 }
 
 }  // namespace warehouse
