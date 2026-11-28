@@ -54,4 +54,12 @@ bool Scheduler::complete(const std::string& station_id,
     return true;
 }
 
+const warehouse::Inventory& Scheduler::inventory() const {
+    return inventory_;
+}
+
+const audit::Trace& Scheduler::trace() const {
+    return trace_;
+}
+
 }  // namespace dispatch
