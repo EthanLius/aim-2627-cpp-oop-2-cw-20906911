@@ -40,8 +40,23 @@ std::vector<PickStation> Inventory::stations() const {
 }
 
 std::vector<PickStation> Inventory::available_for(const Order& order) const {
-    (void)order;
-    throw std::runtime_error("TODO: implement Inventory::available_for");
+    const auto valid_field = [](const std::string& value) {
+        return !value.empty() &&
+               !std::isspace(static_cast<unsigned char>(value.front())) &&
+               !std::isspace(static_cast<unsigned char>(value.back()));
+    };
+    if (order.quantity <= 0 || !valid_field(order.id) || !valid_field(order.sku)) {
+        return {};
+    }
+
+    std::vector<PickStation> candidates;
+    for (const auto& entry : stations_) {
+        const auto& station = entry.second;
+        if (station.robot_state == RobotState::idle && station.stock >= order.quantity) {
+            candidates.push_back(station);
+        }
+    }
+    return candidates;
 }
 
 bool Inventory::reserve(const Order& order, const std::string& station_id) {
