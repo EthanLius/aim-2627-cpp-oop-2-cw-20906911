@@ -1,27 +1,45 @@
 #include "app/cli.hpp"
 
+#include <cctype>
 #include <iostream>
 #include <string>
-#include <stdexcept>
 
 namespace app {
 namespace {
 
+bool is_whitespace(char ch) {
+    return std::isspace(static_cast<unsigned char>(ch)) != 0;
+}
+
+bool valid_id(const std::string& id) {
+    return !id.empty() && !is_whitespace(id.front()) && !is_whitespace(id.back());
+}
+
 }  // namespace
 
 std::string normalize_sku(const std::string& sku) {
-    (void)sku;
-    throw std::runtime_error("TODO: implement normalize_sku");
+    std::size_t first = 0;
+    std::size_t end = sku.size();
+    while (first < end && is_whitespace(sku[first])) {
+        ++first;
+    }
+    while (end > first && is_whitespace(sku[end - 1])) {
+        --end;
+    }
+
+    std::string normalized = sku.substr(first, end - first);
+    for (char& ch : normalized) {
+        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    }
+    return normalized;
 }
 
 bool valid_station_id(const std::string& station_id) {
-    (void)station_id;
-    throw std::runtime_error("TODO: implement valid_station_id");
+    return valid_id(station_id);
 }
 
 bool valid_order_id(const std::string& order_id) {
-    (void)order_id;
-    throw std::runtime_error("TODO: implement valid_order_id");
+    return valid_id(order_id);
 }
 
 int run() {
