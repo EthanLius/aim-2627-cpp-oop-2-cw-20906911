@@ -51,8 +51,18 @@ std::optional<std::string> StockPolicy::select(
     const warehouse::Order& order,
     const std::vector<warehouse::PickStation>& candidates) const {
     (void)order;
-    (void)candidates;
-    throw std::runtime_error("TODO: implement StockPolicy");
+    if (candidates.empty()) {
+        return std::nullopt;
+    }
+
+    const auto* best = &candidates.front();
+    for (const auto& candidate : candidates) {
+        if (candidate.stock > best->stock ||
+            (candidate.stock == best->stock && candidate.id < best->id)) {
+            best = &candidate;
+        }
+    }
+    return best->id;
 }
 
 }  // namespace dispatch
