@@ -2,11 +2,40 @@
 
 ## Class responsibilities
 
+| 命名空间 | 核心类型或接口 | 职责 |
+| --- | --- | --- |
+| `warehouse` | `Order`、`PickStation`、`Inventory` | 订单携带 ID、SKU 和数量。每个站点保存库存、机器人状态和当前订单号。`Inventory` 管理站点，筛选空闲且有足够库存的候选，并在预留或释放前校验条件。 |
+| `dispatch` | `DispatchPolicy`、`Scheduler`、`DispatchDecision` | 策略从合格候选中选一个站点。`Scheduler` 协调筛选、选站、预留和完成，只在操作成功后追加审计事件。批量提交按输入顺序逐单执行。 |
+| `audit` | `Trace`、`TraceEvent` | 按追加顺序保存事件文本，读取时返回副本。`Scheduler` 决定何时记录成功事件。 |
+| `app` | `normalize_sku()`、`valid_station_id()`、`valid_order_id()` 和命令行入口 | SKU 去除首尾空白并转为大写。两种 ID 均要求非空且首尾没有空白。库存和机器人状态由 `Inventory` 维护。 |
+
 ## Strategy choice
+
+`Inventory::available_for()` 按站点 ID 的字典序返回合格候选。`make_policy()` 按名称创建策略，`Scheduler` 统一调用其 `select()` 接口。两种策略遇到空列表都返回 `std::nullopt`。
+
+下面两行各自从相同的初始状态开始：S1、S2 均空闲，库存分别为 2 和 5，同一订单 `O1 SKU-A 2` 可以完整交给任一站。
+
+| 策略 | 选择 | 原因 |
+| --- | --- | --- |
+| `priority` | S1 | 取有序候选列表的第一项。 |
+| `stock` | S2 | 5 件多于 2 件。若两站库存都为 5，则按 ID 字典序选 S1。 |
 
 ## Namespace boundaries
 
+公共声明位于 `include/`，核心实现位于 `src/` 的同名子目录。依赖方向为 `dispatch → warehouse` 和 `dispatch → audit`。`warehouse` 与 `audit` 只依赖标准库，因此核心调度可以单独构建和测试。`Scheduler::inventory() const` 和 `trace() const` 返回只读引用，调用者可以查看最新状态。
+
+本地的 `core_demo` 和 `public_tests` 链接 `aim_oop_core`。ROS 2 包用同一组源文件构建 `warehouse_core`：模拟节点发布事件，调度节点把事件转换成对 `Scheduler` 的调用，再发布结果。旧控制器 `debug_task` 是 Q4 的独立可执行程序。
+
 ## State transitions
+
+下表以目标站 S、订单 O、正整数需求量 q 表示一次操作。成功派单只修改选中的站点。成功完成要求 S 正忙且当前订单号与 O 完全相同。
+
+| 操作及结果 | 库存 | 机器人 | 当前订单号 | 审计轨迹 |
+| --- | --- | --- | --- | --- |
+| 向 S 派单成功 | 减少 q，允许刚好减至 0 | `idle → busy` | 写入 O | 追加 `DISPATCH O S` |
+| 完成 S 的 O 成功 | 保留已扣减后的值 | `busy → idle` | 清空 | 追加 `COMPLETE O S` |
+| 派单失败，例如无合格站 | 所有站点保持原值 | 保持原状态 | 保留原值 | 无新增 |
+| 重复完成、站点不存在或订单号不匹配 | 所有站点保持原值 | 保持原状态 | 保留原值 | 无新增 |
 
 ## Debugging evidence
 

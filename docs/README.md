@@ -2,7 +2,36 @@
 
 ## Build
 
+在仓库根目录打开 Bash，准备 C++17 编译器、CMake 3.16 或更高版本和 Python 3。以下命令已在 Ubuntu 24.04.5 LTS、G++ 13.3.0 下从空构建目录运行。
+
+```bash
+cmake -S . -B build
+cmake --build build --parallel 4
+./build/public_tests
+./build/core_demo
+python3 tools/validate_structure.py
+```
+
+| 检查项 | 实测标准输出 | 退出码 |
+| --- | --- | --- |
+| 公开测试 | `PUBLIC 2/2` | `0` |
+| 核心库演示 | `AIM OOP CW2 1.0` | `0` |
+| 工程结构检查 | `Structure OK` | `0` |
+
 ## Debug output
+
+在仓库根目录完成上节构建后，运行独立的 Q4 旧控制器。测试事件已写在 `main()` 中，无需输入订单。
+
+```bash
+./build/debug_task
+```
+
+| 版本 | 同一组订单的实测输出 |
+| --- | --- |
+| 修复前 | `S1 no -1 yes 0` |
+| 修复后（当前版本） | `S1 no 5 yes 0` |
+
+第二个字段 `no` 表示 O2 被拒绝，第三个字段是 S2 的剩余库存。S2 只有 5 件，收到数量为 6 的 O2 时应保留这 5 件。[复现步骤、扣减顺序与边界验证](DESIGN.md#debugging-evidence)
 
 ## ROS 2 demo
 
@@ -67,3 +96,9 @@ echo $?
 退出后已核对 `/proc/10222` 和 `/proc/10223` 均不存在。复现时用当次日志中的 PID 核对；两个仅用于观察的 `ros2 topic echo` 可在记录完成后按 Ctrl+C 关闭。
 
 ## Failure notes
+
+| 现象 | 排查和恢复 |
+| --- | --- |
+| 在仓库根目录执行 `./build/public_tests` 时提示文件不存在 | 先运行 `pwd` 和 `ls CMakeLists.txt tests/public_tests.cpp` 确认位置，再执行 `cmake -S . -B build` 和 `cmake --build build --target public_tests`。重新运行 `./build/public_tests`，应看到 `PUBLIC 2/2`。 |
+| 新终端提示 `ros2: command not found` | 在安装了 Jazzy 的 Ubuntu 终端执行 `source /opt/ros/jazzy/setup.bash`，再执行 `command -v ros2` 和 `echo "$ROS_DISTRO"`。应分别得到可执行文件路径和 `jazzy`。 |
+| `ros2 launch` 提示找不到 `warehouse_dispatch` 包 | 在已加载 Jazzy 的终端进入仓库的 `ros2_ws/`，执行 `colcon build --symlink-install`，构建成功后执行 `source install/setup.bash`。用 `ros2 pkg prefix warehouse_dispatch` 确认路径指向本工作区，再运行上节 launch 命令。 |
