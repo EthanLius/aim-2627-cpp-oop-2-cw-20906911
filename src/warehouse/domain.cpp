@@ -1,13 +1,24 @@
 #include "warehouse/domain.hpp"
 
+#include <cctype>
 #include <stdexcept>
 
 namespace warehouse {
 
 void Inventory::add_station(const std::string& station_id, int stock) {
-    (void)station_id;
-    (void)stock;
-    throw std::runtime_error("TODO: implement Inventory::add_station");
+    if (station_id.empty() ||
+        std::isspace(static_cast<unsigned char>(station_id.front())) ||
+        std::isspace(static_cast<unsigned char>(station_id.back()))) {
+        throw std::invalid_argument("Invalid station ID");
+    }
+    if (stock < 0) {
+        throw std::invalid_argument("Initial stock cannot be negative");
+    }
+    if (stations_.count(station_id) != 0) {
+        throw std::invalid_argument("Station ID already registered");
+    }
+
+    stations_.emplace(station_id, PickStation{station_id, stock, RobotState::idle, {}});
 }
 
 std::optional<PickStation> Inventory::station(
